@@ -1,0 +1,48 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+      - name: Prepare project
+        run: |
+          mkdir -p app/src/main/java/com/example/cat app/src/main/res/xml
+          cp MainActivity.java CatService.java app/src/main/java/com/example/cat/
+          cp AndroidManifest.xml app/src/main/
+          cp accessibility.xml app/src/main/res/xml/
+          cat > settings.gradle << 'END'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          include ':app'
+          END
+          cat > app/build.gradle << 'END'
+          plugins { id 'com.android.application' version '8.7.3' }
+          android {
+              namespace 'com.example.cat'
+              compileSdk 35
+              defaultConfig {
+                  applicationId 'com.example.cat'
+                  minSdk 26
+                  targetSdk 35
+                  versionCode 1
+                  versionName '1.0'
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+          END
+      - run: gradle :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CatApk
+          path: app/build/outputs/apk/debug/app-debug.apk
